@@ -10,7 +10,7 @@ Removes Chirper from the game as long as you are subscribed to this mod. There w
 This mod also does not only hide the Chirper but completely disables it using the game's API.
 
 [h1]Compatibility[/h1]
-[b]Game Version[/b]: 1.19.2-f3
+[b]Game Version[/b]: 1.21.2-f5
 [b]Uses Harmony[/b]: no
 [b]Changes Save Files[/b]: no
 
