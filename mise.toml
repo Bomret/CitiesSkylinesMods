@@ -36,3 +36,15 @@ description = "Cut a RemoveChirper release with semantic-release (pushes to orig
 depends = ["setup"]
 dir = "{{config_root}}/mods/RemoveChirper"
 run = "semantic-release -e semantic-release-monorepo --no-ci"
+
+[tasks."workshop:naturallighting"]
+description = "Upload the NaturalLighting release build to its Steam Workshop item (--dry-run only checks and shows it)"
+dir = "{{config_root}}"
+raw = true
+run = "dotnet run --project apps/WorkshopUpload -- --mod mods/NaturalLighting --package naturallighting --item 3145348939"
+
+[tasks."workshop:removechirper"]
+description = "Upload the RemoveChirper release build to its Steam Workshop item (--dry-run only checks and shows it)"
+dir = "{{config_root}}"
+raw = true
+run = "dotnet run --project apps/WorkshopUpload -- --mod mods/RemoveChirper --package removechirper --item 3134254484"

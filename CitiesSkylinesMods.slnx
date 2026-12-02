@@ -4,7 +4,9 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Folder Name="/apps/" />
+  <Folder Name="/apps/">
+    <Project Path="apps/WorkshopUpload/WorkshopUpload.csproj" />
+  </Folder>
   <Folder Name="/libs/">
     <Project Path="libs/Common/Common.csproj" />
   </Folder>

@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# mise operator-local settings, such as STEAM_USER
+mise.local.toml
+
 # superdev operator configuration and run state
 .superdev/
 
