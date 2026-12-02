@@ -24,7 +24,8 @@
 ## `mods/*` — C# mods (net35)
 
 One folder per mod (`NaturalLighting`, `RemoveChirper`), package names `naturallighting` and
-`removechirper`. Each mod has a `publish:<package>` and a `release:<package>` task in `mise.toml`.
+`removechirper`. Each mod has a `publish:<package>`, a `release:<package>`, and a `workshop:<package>` task in
+`mise.toml`.
 
 - Commands:
   - Publish — `mise run publish:<package>`: `dotnet publish` in Release to `./publish`, then the
@@ -36,7 +37,22 @@ One folder per mod (`NaturalLighting`, `RemoveChirper`), package names `naturall
     GitHub release on `origin`.
   - Choose between them: run `publish` to test a build in the game, and run `release` only to ship a
     version. `release` creates a tagged commit and a GitHub release on `origin`, so it needs push access to
-    the repository. Players receive the mod only after the manual Steam Workshop upload that follows.
+    the repository. Players receive the mod only after `mise run workshop:<package>` uploads it.
+  - Workshop — `mise run workshop:<package>`: runs `apps/WorkshopUpload`, which uploads the build that
+    `release:<package>` left in `./publish` to the mod's own Steam Workshop item through SteamCMD. It never
+    rebuilds the mod. It runs on macOS only and stops with a one-line reason when the build is missing, lacks
+    `PreviewImage.png`, carries a version other than `package.json`'s, is a prerelease, or targets another
+    ICities major.minor than the installed game. The change note is the newest `CHANGELOG.md` section, and the
+    description is `SteamWorkshop.md`; the item's title, preview image, and visibility stay as they are.
+    After SteamCMD exits, it polls the public Steam Web API every 15 s for up to 5 min: exit 0 means the
+    item's update time moved and its description matches `SteamWorkshop.md`, exit 1 a refusal or a
+    description mismatch, and exit 2 an upload result it could not confirm.
+  - Workshop dry run — `mise run workshop:<package> -- --dry-run`: runs every check and prints the SteamCMD
+    item file (change note and description) and the staged file list, without contacting Steam.
+  - Workshop prerequisites: SteamCMD installed (`brew install --cask steamcmd`), `STEAM_USER` set to the
+    Steam username (for example in the git-ignored `mise.local.toml`, `[env] STEAM_USER = "<name>"`), the
+    Steam client quit, and one interactive first login: SteamCMD asks for the password and the Steam Guard
+    code on the terminal and caches the login. The tool never asks for, reads, or stores either.
 
 ## `libs/Common` — shared C# library
 

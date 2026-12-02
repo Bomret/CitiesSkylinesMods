@@ -10,7 +10,7 @@ namespace WorkshopUpload;
 /// <summary>
 /// Uploads a mod's release build to its Steam Workshop item.
 /// Usage: <c>--mod &lt;dir&gt; --package &lt;name&gt; --item &lt;id&gt; [--dry-run] [--game-managed &lt;dir&gt;]</c>.
-/// Each check refuses with one stderr line and a non-zero exit code.
+/// Each check refuses with one stderr line and exit code 1. An upload the Web API never confirms exits with 2.
 /// </summary>
 internal static class Program
 {
@@ -18,20 +18,37 @@ internal static class Program
     private const string Usage =
         "usage: --mod <dir> --package <name> --item <id> [--dry-run] [--game-managed <dir>]";
 
+    /// <summary>The exit code of a run whose upload the Web API never confirmed, distinct from a failure's 1.</summary>
+    private const int UnverifiedExitCode = 2;
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan PollLimit = TimeSpan.FromMinutes(5);
+
     private static string? _tempDir;
 
-    private static int Main(string[] args)
+    private static async Task<int> Main(string[] args)
     {
         using var sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, _ => RemoveTempDir());
         using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => RemoveTempDir());
         try
         {
-            Run(args);
+            await RunAsync(args).ConfigureAwait(false);
             return 0;
+        }
+        catch (UnverifiedException e)
+        {
+            return Fail(e.Message, UnverifiedExitCode);
         }
         catch (RefusalException e)
         {
             return Fail(e.Message);
+        }
+        catch (HttpRequestException e)
+        {
+            return Fail(e);
+        }
+        catch (TaskCanceledException e)
+        {
+            return Fail(e);
         }
         catch (IOException e)
         {
@@ -61,13 +78,13 @@ internal static class Program
 
     private static int Fail(Exception e) => Fail($"{e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}");
 
-    private static int Fail(string message)
+    private static int Fail(string message, int exitCode = 1)
     {
         Console.Error.WriteLine($"workshop: {message}");
-        return 1;
+        return exitCode;
     }
 
-    private static void Run(string[] args)
+    private static async Task RunAsync(string[] args)
     {
         if (!OperatingSystem.IsMacOS())
         {
@@ -115,7 +132,7 @@ internal static class Program
 
         var descriptionPath = Path.Combine(options.ModDir, "SteamWorkshop.md");
         RequireFile(descriptionPath, "the Workshop description");
-        var description = File.ReadAllText(descriptionPath);
+        var description = await File.ReadAllTextAsync(descriptionPath).ConfigureAwait(false);
 
         _tempDir = Directory.CreateTempSubdirectory("workshop-upload-").FullName;
         var contentDir = Path.Combine(_tempDir, "content");
@@ -124,7 +141,7 @@ internal static class Program
 
         var vdf = BuildVdf(options.ItemId, contentDir, description, changeNote);
         var vdfPath = Path.Combine(_tempDir, "workshopitem.vdf");
-        File.WriteAllText(vdfPath, vdf);
+        await File.WriteAllTextAsync(vdfPath, vdf).ConfigureAwait(false);
 
         if (options.DryRun)
         {
@@ -139,7 +156,112 @@ internal static class Program
             return;
         }
 
-        throw new RefusalException("a real upload is not available yet; run with --dry-run");
+        var steamUser = RequireUploadPrerequisites();
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var before = await SteamWebApi.GetDetailsAsync(http, options.ItemId).ConfigureAwait(false);
+
+        var steamCmdExitCode = RunSteamCmd(steamUser, vdfPath);
+        Console.WriteLine(
+            $"SteamCMD exited with code {steamCmdExitCode}. Confirming through the Steam Web API, every {PollInterval.TotalSeconds:0} s for up to {PollLimit.TotalMinutes:0} min.");
+
+        await ConfirmUploadAsync(http, options.ItemId, before.TimeUpdated, description).ConfigureAwait(false);
+    }
+
+    /// <summary>Refuses before any network call when the upload cannot run. Returns the Steam username.</summary>
+    private static string RequireUploadPrerequisites()
+    {
+        var steamUser = Environment.GetEnvironmentVariable("STEAM_USER");
+        if (string.IsNullOrWhiteSpace(steamUser))
+        {
+            throw new RefusalException("STEAM_USER is not set; set it to your Steam username, for example in mise.local.toml");
+        }
+
+        var onPath = Array.Exists(
+            (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries),
+            dir => File.Exists(Path.Combine(dir, "steamcmd")));
+        if (!onPath)
+        {
+            throw new RefusalException("steamcmd is not installed; install it with: brew install --cask steamcmd");
+        }
+
+        var steamClients = Process.GetProcessesByName("steam_osx");
+        var steamRunning = steamClients.Length > 0;
+        foreach (var process in steamClients)
+        {
+            process.Dispose();
+        }
+
+        if (steamRunning)
+        {
+            throw new RefusalException("the Steam client is running; quit the Steam client first");
+        }
+
+        return steamUser;
+    }
+
+    /// <summary>
+    /// Runs SteamCMD on the operator's terminal. SteamCMD asks for the password and the Steam Guard code
+    /// itself; this tool never reads, logs, or stores either.
+    /// </summary>
+    private static int RunSteamCmd(string steamUser, string vdfPath)
+    {
+        var start = new ProcessStartInfo("steamcmd") { UseShellExecute = false };
+        foreach (var arg in new[] { "+login", steamUser, "+workshop_build_item", vdfPath, "+quit" })
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(start) ?? throw new RefusalException("cannot start steamcmd");
+        process.WaitForExit();
+        return process.ExitCode;
+    }
+
+    /// <summary>
+    /// Polls the Web API until the item's update time moves past <paramref name="timeUpdatedBefore"/>, then
+    /// compares its description. SteamCMD's exit code is undocumented, so this read-back decides the outcome.
+    /// </summary>
+    private static async Task ConfirmUploadAsync(HttpClient http, string itemId, long timeUpdatedBefore, string description)
+    {
+        var deadline = DateTime.UtcNow + PollLimit;
+        while (true)
+        {
+            WorkshopItemDetails? after = null;
+            try
+            {
+                after = await SteamWebApi.GetDetailsAsync(http, itemId).ConfigureAwait(false);
+            }
+            catch (HttpRequestException)
+            {
+                // A failed read counts as no confirmation yet.
+            }
+            catch (TaskCanceledException)
+            {
+                // A timed-out read counts as no confirmation yet.
+            }
+
+            if (after is not null && after.TimeUpdated > timeUpdatedBefore)
+            {
+                var difference = SteamWebApi.FindDescriptionDifference(after.Description, description);
+                if (difference is not null)
+                {
+                    throw new RefusalException(
+                        $"item {itemId} was updated, but its live description differs from SteamWorkshop.md: {difference}; fix the live description");
+                }
+
+                Console.WriteLine(
+                    $"Confirmed: item {itemId} was updated at {DateTimeOffset.FromUnixTimeSeconds(after.TimeUpdated):u} and its description matches SteamWorkshop.md.");
+                return;
+            }
+
+            if (DateTime.UtcNow + PollInterval > deadline)
+            {
+                throw new UnverifiedException(
+                    $"upload result unverified: item {itemId}'s update time did not move within {PollLimit.TotalMinutes:0} min; check the item page");
+            }
+
+            await Task.Delay(PollInterval).ConfigureAwait(false);
+        }
     }
 
     private static Version ReadPackageVersion(string modDir, string package)
