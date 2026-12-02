@@ -7,7 +7,7 @@
 [h1]Natural Lighting[/h1]
 This mod is a "no-frills", "no performance impact", "no configuration needed" attempt to provide an instant visual improvement in the game by making the in-game lighting look more natural and the shadows on the buildings less harsh.
 
-It is a replacement for Daylight Classic and Softer Shadows but made for the current version of the game (1.19.2-f3) and having some of the features removed that targeted the version of the game available in their day and age that work a bit janky in the current version or look out of place nowadays (in my opinion).
+It is a replacement for Daylight Classic and Softer Shadows but made for the current version of the game (1.21.2-f5) and having some of the features removed that targeted the version of the game available in their day and age that work a bit janky in the current version or look out of place nowadays (in my opinion).
 
 The mod provides translations for all it's settings menu items in these languages: German, English, Spanish, French, Korean, Polish, Portuguese, Russian, and Simplified Chinese. If you find an incorrect translation, please leave a comment below or open an issue on GitHub, linked below.
 
