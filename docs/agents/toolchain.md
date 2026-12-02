@@ -44,11 +44,16 @@ One folder per mod (`NaturalLighting`, `RemoveChirper`), package names `naturall
     reason when the build is missing, lacks `PreviewImage.png`, or is a prerelease. It also stops when the
     build's version differs from `package.json` or its ICities major.minor differs from the installed game.
     The change note is the newest `CHANGELOG.md` section, and the description is `SteamWorkshop.md`. The
-    item's title, preview image, and visibility stay as they are. After SteamCMD exits, the tool polls the
-    public Steam Web API every 15 s for up to 5 min, or up to 1 min when SteamCMD exited non-zero. Its exit
-    codes:
-    - 0: the item's update time moved, and its description matches `SteamWorkshop.md`.
-    - 1: a check refused the upload, or the live description differs from `SteamWorkshop.md`.
+    item's title, preview image, and visibility stay as they are. SteamCMD's item file has no escape
+    sequences, so each straight double quote in the description and the change note goes up as a
+    typographic quote: an opening quote (“) at the start of the text, after a whitespace character, or after
+    `(`, `[`, or `{`, and a closing quote (”) everywhere else. The tool also stops when the path of its
+    content folder holds a straight double quote. After SteamCMD exits, the tool polls the public Steam Web
+    API every 15 s for up to 5 min, or up to 1 min when SteamCMD exited non-zero. Its exit codes:
+    - 0: the item's update time moved, and its description matches `SteamWorkshop.md` with its quotes
+      converted.
+    - 1: a check refused the upload, or the live description differs from `SteamWorkshop.md` with its quotes
+      converted.
     - 2: the update time did not move within the bound, so the upload result is unverified. The message names
       SteamCMD's exit code.
   - Workshop dry run — `mise run workshop:<package> -- --dry-run`: runs every check and prints the SteamCMD

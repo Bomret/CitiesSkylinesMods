@@ -132,14 +132,21 @@ internal static class Program
                 $"{modName}.dll targets ICities {icitiesReference.ToString(2)}, but the installed game has ICities {gameIcitiesVersion.ToString(2)}");
         }
 
-        var changeNote = ChangeNote.Build(Path.Combine(options.ModDir, "CHANGELOG.md"), options.Package, version.ToString(3));
+        var changeNote = ToTypographicQuotes(
+            ChangeNote.Build(Path.Combine(options.ModDir, "CHANGELOG.md"), options.Package, version.ToString(3)));
 
         var descriptionPath = Path.Combine(options.ModDir, "SteamWorkshop.md");
         RequireFile(descriptionPath, "the Workshop description");
-        var description = await File.ReadAllTextAsync(descriptionPath).ConfigureAwait(false);
+        var description = ToTypographicQuotes(await File.ReadAllTextAsync(descriptionPath).ConfigureAwait(false));
 
         _tempDir = Directory.CreateTempSubdirectory("workshop-upload-").FullName;
         var contentDir = Path.Combine(_tempDir, "content");
+        if (contentDir.Contains('"', StringComparison.Ordinal))
+        {
+            throw new RefusalException(
+                $"the content folder path holds a straight double quote, which SteamCMD's item file cannot carry: {contentDir}");
+        }
+
         Stage(publishDir, contentDir);
 
         var vdf = BuildVdf(options.ItemId, contentDir, description, changeNote);
@@ -267,11 +274,11 @@ internal static class Program
                 if (difference is not null)
                 {
                     throw new RefusalException(
-                        $"item {itemId} was updated, but its live description differs from SteamWorkshop.md: {difference}; fix the live description");
+                        $"item {itemId} was updated, but its live description differs from SteamWorkshop.md with its quotes converted: {difference}; fix the live description");
                 }
 
                 Console.WriteLine(
-                    $"Confirmed: item {itemId} was updated at {DateTimeOffset.FromUnixTimeSeconds(after.TimeUpdated):u} and its description matches SteamWorkshop.md.");
+                    $"Confirmed: item {itemId} was updated at {DateTimeOffset.FromUnixTimeSeconds(after.TimeUpdated):u} and its description matches SteamWorkshop.md with its quotes converted.");
                 return;
             }
 
@@ -422,8 +429,32 @@ internal static class Program
         vdf.Append('\t').Append(Quote(key)).Append("\t\t").Append(Quote(value)).Append('\n');
     }
 
-    private static string Quote(string value) =>
-        "\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+    /// <summary>Wraps <paramref name="value"/> in quotes. SteamCMD's item file reader processes no escape sequences, so nothing is escaped.</summary>
+    private static string Quote(string value) => "\"" + value + "\"";
+
+    /// <summary>
+    /// Replaces each straight double quote with a typographic one, because the item file cannot carry a straight
+    /// quote inside a value: an opening quote at the start of the text, after a whitespace character, or after
+    /// <c>(</c>, <c>[</c> or <c>{</c>, and a closing quote everywhere else. Every other character stays as it is,
+    /// so the length stays the same.
+    /// </summary>
+    private static string ToTypographicQuotes(string text)
+    {
+        var result = new StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '"')
+            {
+                result.Append(text[i]);
+                continue;
+            }
+
+            var opens = i == 0 || char.IsWhiteSpace(text[i - 1]) || text[i - 1] is '(' or '[' or '{';
+            result.Append(opens ? '“' : '”');
+        }
+
+        return result.ToString();
+    }
 
     private static void RemoveTempDir()
     {
