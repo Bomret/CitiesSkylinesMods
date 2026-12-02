@@ -38,7 +38,7 @@ A living skeleton. `/superdev:document` extends it.
   Parent: `Home`, section `Developer Docs`.
 - **`Shader pipeline`.** How the Unity project builds the shader bundle and how the mod loads it. Parent:
   `Home`, section `Developer Docs`.
-- **`Build and release`.** How to build, publish, and release a mod to the Steam Workshop. Parent:
+- **`Build and release`.** How to build, publish, release, and upload a mod to the Steam Workshop. Parent:
   `Home`, section `Developer Docs`.
 
 **Every outline entry names a topic page** (ADR 0229, INV-0188). An entry gives one page's exact title,
