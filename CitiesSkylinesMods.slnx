@@ -6,6 +6,7 @@
   </Configurations>
   <Folder Name="/apps/">
     <Project Path="apps/WorkshopUpload/WorkshopUpload.csproj" />
+    <Project Path="apps/WorkshopUpload.Tests/WorkshopUpload.Tests.csproj" />
   </Folder>
   <Folder Name="/libs/">
     <Project Path="libs/Common/Common.csproj" />
