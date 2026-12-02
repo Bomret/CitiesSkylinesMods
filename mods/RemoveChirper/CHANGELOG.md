@@ -1,3 +1,10 @@
+# [removechirper-v1.2.1](https://github.com/Bomret/CitiesSkylinesMods/compare/removechirper-v1.2.0...removechirper-v1.2.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **removechirper:** build against game version 1.21.2-f5 ([a1a6ad4](https://github.com/Bomret/CitiesSkylinesMods/commit/a1a6ad4c7080789e8a7604aed4466ba0ac5ad025))
+
 # [removechirper-v1.2.0](https://github.com/Bomret/CitiesSkylinesMods/compare/removechirper-v1.1.1...removechirper-v1.2.0) (2025-07-13)
 
 
