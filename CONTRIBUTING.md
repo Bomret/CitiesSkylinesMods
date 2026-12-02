@@ -132,6 +132,7 @@ The command-line build uses the [.NET SDK](https://dotnet.microsoft.com/en-us/do
 
 - **mods**: Source code for all my mods.
 - **libs**: Shared class libraries used by the mods.
+- **apps**: The .NET 10 console tool that uploads a mod to its Steam Workshop item.
 - **unity**: The Unity project that builds the shader bundles.
 
 #### Prerequisites for Visual Studio Code
