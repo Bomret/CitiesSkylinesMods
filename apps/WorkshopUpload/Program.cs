@@ -297,7 +297,7 @@ internal static class Program
         }
     }
 
-    private static Version ReadPackageVersion(string modDir, string package)
+    internal static Version ReadPackageVersion(string modDir, string package)
     {
         var path = Path.Combine(modDir, "package.json");
         RequireFile(path, "the package manifest");
@@ -392,7 +392,7 @@ internal static class Program
     }
 
     /// <summary>Copies <paramref name="source"/> into <paramref name="target"/>, skipping every name that starts with a dot.</summary>
-    private static void Stage(string source, string target)
+    internal static void Stage(string source, string target)
     {
         Directory.CreateDirectory(target);
         foreach (var file in Directory.GetFiles(source))
@@ -415,7 +415,7 @@ internal static class Program
     }
 
     /// <summary>The SteamCMD <c>workshop_build_item</c> file. It carries no title, preview or visibility key, so Steam keeps those.</summary>
-    private static string BuildVdf(string itemId, string contentDir, string description, string changeNote)
+    internal static string BuildVdf(string itemId, string contentDir, string description, string changeNote)
     {
         var vdf = new StringBuilder();
         vdf.Append("\"workshopitem\"\n{\n");
@@ -434,7 +434,7 @@ internal static class Program
     }
 
     /// <summary>Wraps <paramref name="value"/> in quotes. SteamCMD's item file reader processes no escape sequences, so nothing is escaped.</summary>
-    private static string Quote(string value) => "\"" + value + "\"";
+    internal static string Quote(string value) => "\"" + value + "\"";
 
     /// <summary>
     /// Replaces each straight double quote with a typographic one. The item file cannot carry a straight quote
@@ -442,7 +442,7 @@ internal static class Program
     /// <c>(</c>, <c>[</c> or <c>{</c>. A closing quote goes everywhere else. Every other character stays as it is,
     /// so the length stays the same.
     /// </summary>
-    private static string ToTypographicQuotes(string text)
+    internal static string ToTypographicQuotes(string text)
     {
         var result = new StringBuilder(text.Length);
         for (var i = 0; i < text.Length; i++)
@@ -469,7 +469,7 @@ internal static class Program
         }
     }
 
-    private sealed record Options(string ModDir, string Package, string ItemId, bool DryRun, string? GameManaged)
+    internal sealed record Options(string ModDir, string Package, string ItemId, bool DryRun, string? GameManaged)
     {
         public static Options Parse(string[] args)
         {
