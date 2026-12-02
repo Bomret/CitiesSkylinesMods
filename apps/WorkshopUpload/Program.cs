@@ -176,7 +176,7 @@ internal static class Program
         var before = await SteamWebApi.GetDetailsAsync(http, options.ItemId).ConfigureAwait(false);
 
         var steamCmdExitCode = RunSteamCmd(steamUser, vdfPath);
-        await ConfirmUploadAsync(http, options.ItemId, before.TimeUpdated, description, steamCmdExitCode).ConfigureAwait(false);
+        await ConfirmUploadAsync(http, options.ItemId, before, description, steamCmdExitCode).ConfigureAwait(false);
     }
 
     /// <summary>Refuses before any network call when the upload cannot run. Returns the Steam username.</summary>
@@ -229,11 +229,13 @@ internal static class Program
     }
 
     /// <summary>
-    /// Polls the Web API until the item's update time moves past <paramref name="timeUpdatedBefore"/>, then
-    /// compares its description. SteamCMD's exit code is undocumented, so this read-back decides the outcome; a
-    /// non-zero exit code only shortens the bound from <see cref="PollLimit"/> to <see cref="FailedSteamCmdPollLimit"/>.
+    /// Polls the Web API until the item's update time moves past <paramref name="before"/>'s or its description
+    /// differs from <paramref name="before"/>'s, then compares its description. Steam keeps the update time when an
+    /// upload changes only the description, so a changed description also counts as the upload landing.
+    /// SteamCMD's exit code is undocumented, so this read-back decides the outcome; a non-zero exit code only
+    /// shortens the bound from <see cref="PollLimit"/> to <see cref="FailedSteamCmdPollLimit"/>.
     /// </summary>
-    private static async Task ConfirmUploadAsync(HttpClient http, string itemId, long timeUpdatedBefore, string description, int steamCmdExitCode)
+    private static async Task ConfirmUploadAsync(HttpClient http, string itemId, WorkshopItemDetails before, string description, int steamCmdExitCode)
     {
         var limit = steamCmdExitCode == 0 ? PollLimit : FailedSteamCmdPollLimit;
         Console.WriteLine(
@@ -268,7 +270,7 @@ internal static class Program
                 // A read of an unexpected shape counts as no confirmation yet.
             }
 
-            if (after is not null && after.TimeUpdated > timeUpdatedBefore)
+            if (after is not null && (after.TimeUpdated > before.TimeUpdated || after.Description != before.Description))
             {
                 var difference = SteamWebApi.FindDescriptionDifference(after.Description, description);
                 if (difference is not null)
@@ -278,14 +280,14 @@ internal static class Program
                 }
 
                 Console.WriteLine(
-                    $"Confirmed: item {itemId} was updated at {DateTimeOffset.FromUnixTimeSeconds(after.TimeUpdated):u} and its description matches SteamWorkshop.md with its quotes converted.");
+                    $"Confirmed: item {itemId} was updated and its description matches SteamWorkshop.md with its quotes converted.");
                 return;
             }
 
             if (DateTime.UtcNow + PollInterval > deadline)
             {
                 throw new RefusalException(
-                    $"upload result unverified: SteamCMD exited with code {steamCmdExitCode} and item {itemId}'s update time did not move within {limit.TotalMinutes:0} min; check the item page",
+                    $"upload result unverified: SteamCMD exited with code {steamCmdExitCode} and neither item {itemId}'s update time nor its description changed within {limit.TotalMinutes:0} min; check the item page",
                     UnverifiedExitCode);
             }
 
