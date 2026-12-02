@@ -433,9 +433,9 @@ internal static class Program
     private static string Quote(string value) => "\"" + value + "\"";
 
     /// <summary>
-    /// Replaces each straight double quote with a typographic one, because the item file cannot carry a straight
-    /// quote inside a value: an opening quote at the start of the text, after a whitespace character, or after
-    /// <c>(</c>, <c>[</c> or <c>{</c>, and a closing quote everywhere else. Every other character stays as it is,
+    /// Replaces each straight double quote with a typographic one. The item file cannot carry a straight quote
+    /// inside a value. An opening quote goes at the start of the text, after a whitespace character, or after
+    /// <c>(</c>, <c>[</c> or <c>{</c>. A closing quote goes everywhere else. Every other character stays as it is,
     /// so the length stays the same.
     /// </summary>
     private static string ToTypographicQuotes(string text)
