@@ -14,8 +14,13 @@
     `dotnet tool restore`. Needed for commits (commitlint hook) and releases.
   - Build — `dotnet build CitiesSkylinesMods.slnx`. Needs Cities: Skylines installed through Steam: the
     mods reference the game's managed assemblies from its install path (`mods/Directory.Build.props`).
-  - Tests — none; this repository has no test suite. The verification command is the build, see
-    `docs/agents/verification.md`.
+  - Tests — `dotnet test --solution CitiesSkylinesMods.slnx` builds every project and runs the MSTest
+    tests in `apps/WorkshopUpload.Tests`, so it needs the game installed as the build does.
+    `dotnet test --project apps/WorkshopUpload.Tests` runs those tests alone and needs no game, SteamCMD,
+    Steam login, or network access. `global.json` pins the MSTest.Sdk version and sets Microsoft.Testing.Platform as the test runner. That setting is what
+    `dotnet test` needs for the `--solution` and `--project` options. The tests cover the Workshop upload
+    tool only. The mods and `libs/Common` compile against the game's assemblies and have no tests, so their
+    behavior is verified by hand in game. The verification commands are in `docs/agents/verification.md`.
 - Lint: `Microsoft.Extensions.StaticAnalysis` analyzers run on every build (`Directory.Build.props`,
   version in `Directory.Packages.props`). Code style rules: `.editorconfig`.
 - Commit messages: commitlint with `@commitlint/config-conventional`, run by the husky `commit-msg` hook.

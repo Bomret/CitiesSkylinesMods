@@ -15,13 +15,15 @@ implements the game's `IUserMod` interface, which is the entry point the game lo
   the providers for shaders, color lookup tables (LUTs), and mods.
 - `apps/WorkshopUpload`: the .NET 10 console tool that the `workshop:<package>` mise tasks run. It checks a
   mod's release build and uploads it to the mod's Steam Workshop item through SteamCMD.
+- `apps/WorkshopUpload.Tests`: the MSTest tests of the upload tool. They test the tool's checks and the
+  files it writes without SteamCMD, a Steam login, or network access, and never run the upload itself.
 - `unity/NaturalLighting`: the Unity 5.6.7f1 project that compiles the shaders into the bundles.
 - `docs/agents/`: the superdev configuration files that the sections below index.
 - `docs/invariants.md`: the register of rules the mods must never break.
 
 ## Where to read
 
-- Build, publish, release, and Workshop upload commands: `docs/agents/toolchain.md`.
+- Build, test, publish, release, and Workshop upload commands: `docs/agents/toolchain.md`.
 - Contribution rules and the commit message format: `CONTRIBUTING.md`.
 - What each mod does for players: `mods/*/README.md` and `mods/*/SteamWorkshop.md`.
 - The published reader documentation: the GitHub wiki, whose outline is in `docs/agents/knowledge-base.md`.
@@ -49,7 +51,9 @@ mise (`mise.toml`) for the Node.js and .NET SDK versions and the tasks, .NET
 the release and commit-hook dev dependencies, Unity 5.6.7f1 for the shader bundle. See `docs/agents/toolchain.md`.
 
 ### Verification
-No test suite. The verification command is `dotnet build CitiesSkylinesMods.slnx`. See
+The full command `dotnet test --solution CitiesSkylinesMods.slnx` builds every project and runs the
+WorkshopUpload tests. The focused command `dotnet test --project apps/WorkshopUpload.Tests` runs those tests
+alone. The mods and `libs/Common` have no tests and are verified by hand in game. See
 `docs/agents/verification.md`.
 
 ### Deployment

@@ -3,4 +3,8 @@
     <!-- mise provides the .NET 10 SDK, so the tool runs on the runtime that SDK carries. -->
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WorkshopUpload.Tests" />
+  </ItemGroup>
 </Project>
