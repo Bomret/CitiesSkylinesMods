@@ -3,27 +3,16 @@ using AwesomeAssertions;
 namespace WorkshopUpload.Tests;
 
 [TestClass]
-public sealed class ChangeNoteTests
+public sealed class ChangeNoteTests : TempFolderTests
 {
-    private string _dir = null!;
-    private string _changelog = null!;
-
-    [TestInitialize]
-    public void CreateFolder()
-    {
-        _dir = Directory.CreateTempSubdirectory("workshopupload-tests-").FullName;
-        _changelog = Path.Combine(_dir, "CHANGELOG.md");
-    }
-
-    [TestCleanup]
-    public void RemoveFolder() => Directory.Delete(_dir, recursive: true);
+    private string Changelog => Path.Combine(Dir, "CHANGELOG.md");
 
     [TestMethod]
     public void LinkedHeadingStartsTheNote()
     {
         WriteChangelog("# [naturallighting-v1.4.1](https://example.com/compare) (2026-12-02)");
 
-        var note = ChangeNote.Build(_changelog, "naturallighting", "1.4.1");
+        var note = ChangeNote.Build(Changelog, "naturallighting", "1.4.1");
 
         note.Should().StartWith("naturallighting-v1.4.1 (2026-12-02)");
     }
@@ -33,7 +22,7 @@ public sealed class ChangeNoteTests
     {
         WriteChangelog("# naturallighting-v1.4.1 (2026-12-02)");
 
-        var note = ChangeNote.Build(_changelog, "naturallighting", "1.4.1");
+        var note = ChangeNote.Build(Changelog, "naturallighting", "1.4.1");
 
         note.Should().StartWith("naturallighting-v1.4.1 (2026-12-02)");
     }
@@ -44,7 +33,7 @@ public sealed class ChangeNoteTests
         WriteChangelog("# removechirper-v1.4.1 (2026-12-02)");
 
         Refusal.ShouldRefuse(
-            () => ChangeNote.Build(_changelog, "naturallighting", "1.4.1"),
+            () => ChangeNote.Build(Changelog, "naturallighting", "1.4.1"),
             "the newest CHANGELOG.md section is removechirper-v1.4.1, but the package is naturallighting-v1.4.1");
     }
 
@@ -54,7 +43,7 @@ public sealed class ChangeNoteTests
         WriteChangelog("# [naturallighting-v1.4.0](https://example.com/compare) (2026-11-30)");
 
         Refusal.ShouldRefuse(
-            () => ChangeNote.Build(_changelog, "naturallighting", "1.4.1"),
+            () => ChangeNote.Build(Changelog, "naturallighting", "1.4.1"),
             "the newest CHANGELOG.md section is naturallighting-v1.4.0, but the package is naturallighting-v1.4.1");
     }
 
@@ -62,8 +51,8 @@ public sealed class ChangeNoteTests
     public void MissingFileIsRefused()
     {
         Refusal.ShouldRefuse(
-            () => ChangeNote.Build(_changelog, "naturallighting", "1.4.1"),
-            $"{_changelog} is missing");
+            () => ChangeNote.Build(Changelog, "naturallighting", "1.4.1"),
+            $"{Changelog} is missing");
     }
 
     [TestMethod]
@@ -72,8 +61,8 @@ public sealed class ChangeNoteTests
         WriteChangelog("## Bug Fixes", "", "* fix the sun");
 
         Refusal.ShouldRefuse(
-            () => ChangeNote.Build(_changelog, "naturallighting", "1.4.1"),
-            $"{_changelog} has no version section");
+            () => ChangeNote.Build(Changelog, "naturallighting", "1.4.1"),
+            $"{Changelog} has no version section");
     }
 
     [TestMethod]
@@ -82,8 +71,8 @@ public sealed class ChangeNoteTests
         WriteChangelog("# Changelog", "", "# naturallighting-v1.4.1 (2026-12-02)");
 
         Refusal.ShouldRefuse(
-            () => ChangeNote.Build(_changelog, "naturallighting", "1.4.1"),
-            $"the newest {_changelog} heading is not a release heading: # Changelog");
+            () => ChangeNote.Build(Changelog, "naturallighting", "1.4.1"),
+            $"the newest {Changelog} heading is not a release heading: # Changelog");
     }
 
     [TestMethod]
@@ -110,7 +99,7 @@ public sealed class ChangeNoteTests
             "",
             "* an older entry");
 
-        var note = ChangeNote.Build(_changelog, "naturallighting", "1.4.1");
+        var note = ChangeNote.Build(Changelog, "naturallighting", "1.4.1");
 
         note.Should().Be(
             "naturallighting-v1.4.1 (2026-12-02)\n" +
@@ -135,7 +124,7 @@ public sealed class ChangeNoteTests
             "* **naturallighting:** render sun shafts at one quality",
             "  ([a1b2c3d](https://example.com/commit/a1b2c3d))");
 
-        var note = ChangeNote.Build(_changelog, "naturallighting", "1.4.1");
+        var note = ChangeNote.Build(Changelog, "naturallighting", "1.4.1");
 
         note.Should().Be(
             "naturallighting-v1.4.1 (2026-12-02)\n" +
@@ -151,7 +140,7 @@ public sealed class ChangeNoteTests
         // The heading "naturallighting-v1.4.1 (2026-12-02)" is 35 characters, and "\n- " adds 3.
         WriteChangelog("# naturallighting-v1.4.1 (2026-12-02)", "", "* " + new string('a', 1000 - 38));
 
-        var note = ChangeNote.Build(_changelog, "naturallighting", "1.4.1");
+        var note = ChangeNote.Build(Changelog, "naturallighting", "1.4.1");
 
         note.Should().HaveLength(1000);
     }
@@ -162,9 +151,9 @@ public sealed class ChangeNoteTests
         WriteChangelog("# naturallighting-v1.4.1 (2026-12-02)", "", "* " + new string('a', 1402 - 38));
 
         Refusal.ShouldRefuse(
-            () => ChangeNote.Build(_changelog, "naturallighting", "1.4.1"),
+            () => ChangeNote.Build(Changelog, "naturallighting", "1.4.1"),
             "the change note is 1402 characters, more than the 1000 allowed");
     }
 
-    private void WriteChangelog(params string[] lines) => File.WriteAllLines(_changelog, lines);
+    private void WriteChangelog(params string[] lines) => File.WriteAllLines(Changelog, lines);
 }

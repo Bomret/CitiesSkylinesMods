@@ -3,22 +3,10 @@ using AwesomeAssertions;
 namespace WorkshopUpload.Tests;
 
 [TestClass]
-public sealed class StageTests
+public sealed class StageTests : TempFolderTests
 {
-    private string _dir = null!;
-    private string _source = null!;
-    private string _target = null!;
-
-    [TestInitialize]
-    public void CreateFolder()
-    {
-        _dir = Directory.CreateTempSubdirectory("workshopupload-tests-").FullName;
-        _source = Path.Combine(_dir, "publish");
-        _target = Path.Combine(_dir, "content");
-    }
-
-    [TestCleanup]
-    public void RemoveFolder() => Directory.Delete(_dir, recursive: true);
+    private string Source => Path.Combine(Dir, "publish");
+    private string Target => Path.Combine(Dir, "content");
 
     [TestMethod]
     public void FilesAndFoldersAreCopiedAndDotNamesSkippedAtEveryDepth()
@@ -30,25 +18,25 @@ public sealed class StageTests
         Write("Assets/.DS_Store", "nested dot file");
         Write("Assets/.cache/stale", "nested dot folder");
         Write("Assets/Locales/en.json", "{}");
-        var sourceBefore = Snapshot(_source);
+        var sourceBefore = Snapshot(Source);
 
-        Program.Stage(_source, _target);
+        Program.Stage(Source, Target);
 
-        Snapshot(_target).Should().BeEquivalentTo(new Dictionary<string, string>
+        Snapshot(Target).Should().BeEquivalentTo(new Dictionary<string, string>
         {
             ["NaturalLighting.dll"] = "dll",
             ["Assets/Shaders/macOS/shaders"] = "bundle",
             ["Assets/Locales/en.json"] = "{}",
         });
-        Directory.EnumerateDirectories(_target, "*", SearchOption.AllDirectories)
-            .Select(dir => Path.GetRelativePath(_target, dir).Replace(Path.DirectorySeparatorChar, '/'))
+        Directory.EnumerateDirectories(Target, "*", SearchOption.AllDirectories)
+            .Select(dir => Path.GetRelativePath(Target, dir).Replace(Path.DirectorySeparatorChar, '/'))
             .Should().BeEquivalentTo("Assets", "Assets/Shaders", "Assets/Shaders/macOS", "Assets/Locales");
-        Snapshot(_source).Should().BeEquivalentTo(sourceBefore);
+        Snapshot(Source).Should().BeEquivalentTo(sourceBefore);
     }
 
     private void Write(string relativePath, string content)
     {
-        var path = Path.Combine(_source, relativePath);
+        var path = Path.Combine(Source, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
     }

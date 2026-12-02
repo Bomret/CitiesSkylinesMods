@@ -3,27 +3,16 @@ using AwesomeAssertions;
 namespace WorkshopUpload.Tests;
 
 [TestClass]
-public sealed class PackageVersionTests
+public sealed class PackageVersionTests : TempFolderTests
 {
-    private string _dir = null!;
-    private string _manifest = null!;
-
-    [TestInitialize]
-    public void CreateFolder()
-    {
-        _dir = Directory.CreateTempSubdirectory("workshopupload-tests-").FullName;
-        _manifest = Path.Combine(_dir, "package.json");
-    }
-
-    [TestCleanup]
-    public void RemoveFolder() => Directory.Delete(_dir, recursive: true);
+    private string Manifest => Path.Combine(Dir, "package.json");
 
     [TestMethod]
     public void ReleaseVersionIsReturned()
     {
-        File.WriteAllText(_manifest, """{ "name": "naturallighting", "version": "1.2.3" }""");
+        File.WriteAllText(Manifest, """{ "name": "naturallighting", "version": "1.2.3" }""");
 
-        var version = Program.ReadPackageVersion(_dir, "naturallighting");
+        var version = Program.ReadPackageVersion(Dir, "naturallighting");
 
         version.Should().Be(new Version(1, 2, 3));
     }
@@ -32,28 +21,28 @@ public sealed class PackageVersionTests
     public void MissingManifestIsRefused()
     {
         Refusal.ShouldRefuse(
-            () => Program.ReadPackageVersion(_dir, "naturallighting"),
-            $"the package manifest is missing: {_manifest}");
+            () => Program.ReadPackageVersion(Dir, "naturallighting"),
+            $"the package manifest is missing: {Manifest}");
     }
 
     [TestMethod]
     public void WrongPackageNameIsRefused()
     {
-        File.WriteAllText(_manifest, """{ "name": "removechirper", "version": "1.2.3" }""");
+        File.WriteAllText(Manifest, """{ "name": "removechirper", "version": "1.2.3" }""");
 
         Refusal.ShouldRefuse(
-            () => Program.ReadPackageVersion(_dir, "naturallighting"),
-            $"{_manifest} names package removechirper, not naturallighting");
+            () => Program.ReadPackageVersion(Dir, "naturallighting"),
+            $"{Manifest} names package removechirper, not naturallighting");
     }
 
     [TestMethod]
     public void MissingPackageNameIsRefused()
     {
-        File.WriteAllText(_manifest, """{ "version": "1.2.3" }""");
+        File.WriteAllText(Manifest, """{ "version": "1.2.3" }""");
 
         Refusal.ShouldRefuse(
-            () => Program.ReadPackageVersion(_dir, "naturallighting"),
-            $"{_manifest} names package , not naturallighting");
+            () => Program.ReadPackageVersion(Dir, "naturallighting"),
+            $"{Manifest} names package , not naturallighting");
     }
 
     [TestMethod]
@@ -61,20 +50,20 @@ public sealed class PackageVersionTests
     [DataRow("""{ "name": "naturallighting" }""")]
     public void EmptyOrMissingVersionIsRefused(string manifest)
     {
-        File.WriteAllText(_manifest, manifest);
+        File.WriteAllText(Manifest, manifest);
 
         Refusal.ShouldRefuse(
-            () => Program.ReadPackageVersion(_dir, "naturallighting"),
-            $"{_manifest} has no version");
+            () => Program.ReadPackageVersion(Dir, "naturallighting"),
+            $"{Manifest} has no version");
     }
 
     [TestMethod]
     public void PrereleaseIsRefused()
     {
-        File.WriteAllText(_manifest, """{ "name": "naturallighting", "version": "1.2.3-beta.1" }""");
+        File.WriteAllText(Manifest, """{ "name": "naturallighting", "version": "1.2.3-beta.1" }""");
 
         Refusal.ShouldRefuse(
-            () => Program.ReadPackageVersion(_dir, "naturallighting"),
+            () => Program.ReadPackageVersion(Dir, "naturallighting"),
             "version 1.2.3-beta.1 is a prerelease; prereleases are not uploaded");
     }
 
@@ -83,10 +72,10 @@ public sealed class PackageVersionTests
     [DataRow("one.two.three")]
     public void VersionThatIsNotMajorMinorPatchIsRefused(string text)
     {
-        File.WriteAllText(_manifest, $$"""{ "name": "naturallighting", "version": "{{text}}" }""");
+        File.WriteAllText(Manifest, $$"""{ "name": "naturallighting", "version": "{{text}}" }""");
 
         Refusal.ShouldRefuse(
-            () => Program.ReadPackageVersion(_dir, "naturallighting"),
-            $"{_manifest} version {text} is not major.minor.patch");
+            () => Program.ReadPackageVersion(Dir, "naturallighting"),
+            $"{Manifest} version {text} is not major.minor.patch");
     }
 }
