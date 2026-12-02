@@ -49,13 +49,15 @@ One folder per mod (`NaturalLighting`, `RemoveChirper`), package names `naturall
     typographic quote. An opening quote (“) goes at the start of the text, after a whitespace character, or
     after `(`, `[`, or `{`. A closing quote (”) goes everywhere else. The tool also stops when the path of its
     content folder holds a straight double quote. After SteamCMD exits, the tool polls the public Steam Web
-    API every 15 s for up to 5 min, or up to 1 min when SteamCMD exited non-zero. Its exit codes:
-    - 0: the item's update time moved, and its description matches `SteamWorkshop.md` with its quotes
-      converted.
+    API every 15 s for up to 5 min, or up to 1 min when SteamCMD exited non-zero. It waits for the item's
+    update time or its description to change. Steam keeps the update time when an upload changes only the
+    description, so a changed description also counts. Its exit codes:
+    - 0: the item changed, and its description matches `SteamWorkshop.md` with its quotes converted.
     - 1: a check refused the upload, or the live description differs from `SteamWorkshop.md` with its quotes
       converted.
-    - 2: the update time did not move within the bound, so the upload result is unverified. The message names
-      SteamCMD's exit code.
+    - 2: neither the update time nor the description changed within the bound, so the upload result is
+      unverified. A re-upload of a description the item already holds ends here. The message names SteamCMD's
+      exit code.
   - Workshop dry run — `mise run workshop:<package> -- --dry-run`: runs every check and prints the SteamCMD
     item file (change note and description) and the staged file list, without contacting Steam.
   - Workshop prerequisites: SteamCMD installed (`brew install --cask steamcmd`), `STEAM_USER` set to the
