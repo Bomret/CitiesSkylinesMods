@@ -31,7 +31,7 @@ This mod includes the option to use a chromatic aberration effect. This shifts t
 This effect is off by default.
 
 [h2]Compatibility[/h2]
-[b]Game Version[/b]: 1.19.2-f3
+[b]Game Version[/b]: 1.21.2-f5
 [b]Uses Harmony[/b]: no
 [b]Changes Save Files[/b]: no
 
