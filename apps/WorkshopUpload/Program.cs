@@ -231,8 +231,9 @@ internal static class Program
     /// <summary>
     /// Polls the Web API until the item's update time moves past <paramref name="before"/>'s or its description
     /// differs from <paramref name="before"/>'s, then compares its description. Steam keeps the update time when an
-    /// upload changes only the description, so a changed description also counts as the upload landing.
-    /// SteamCMD's exit code is undocumented, so this read-back decides the outcome; a non-zero exit code only
+    /// upload changes only the description, so a changed description also counts as the upload landing. When
+    /// SteamCMD exited 0 and the item already held the expected description, nothing changes, so the first read
+    /// is compared at once. SteamCMD's exit code is undocumented, so this read-back decides the outcome; a non-zero exit code only
     /// shortens the bound from <see cref="PollLimit"/> to <see cref="FailedSteamCmdPollLimit"/>.
     /// </summary>
     private static async Task ConfirmUploadAsync(HttpClient http, string itemId, WorkshopItemDetails before, string description, int steamCmdExitCode)
@@ -241,6 +242,7 @@ internal static class Program
         Console.WriteLine(
             $"SteamCMD exited with code {steamCmdExitCode}. Confirming through the Steam Web API, every {PollInterval.TotalSeconds:0} s for up to {limit.TotalMinutes:0} min.");
 
+        var alreadyHeld = steamCmdExitCode == 0 && SteamWebApi.FindDescriptionDifference(before.Description, description) is null;
         var deadline = DateTime.UtcNow + limit;
         while (true)
         {
@@ -270,7 +272,7 @@ internal static class Program
                 // A read of an unexpected shape counts as no confirmation yet.
             }
 
-            if (after is not null && (after.TimeUpdated > before.TimeUpdated || after.Description != before.Description))
+            if (after is not null && (alreadyHeld || after.TimeUpdated > before.TimeUpdated || after.Description != before.Description))
             {
                 var difference = SteamWebApi.FindDescriptionDifference(after.Description, description);
                 if (difference is not null)
