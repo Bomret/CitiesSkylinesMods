@@ -24,7 +24,7 @@ internal static class SteamWebApi
         return ParseDetails(json, itemId);
     }
 
-    public static WorkshopItemDetails ParseDetails(string json, string itemId)
+    private static WorkshopItemDetails ParseDetails(string json, string itemId)
     {
         using var document = JsonDocument.Parse(json);
         if (!document.RootElement.TryGetProperty("response", out var response)
@@ -36,14 +36,19 @@ internal static class SteamWebApi
         }
 
         var item = items[0];
-        if (!item.TryGetProperty("result", out var result) || result.GetInt32() != 1
-            || !item.TryGetProperty("time_updated", out var timeUpdated)
-            || !item.TryGetProperty("description", out var description))
+        var unreadable = $"the Steam Web API reports item {itemId} as unreadable";
+        if (!item.TryGetProperty("result", out var result) || !result.TryGetInt32(out var resultCode) || resultCode != 1)
         {
-            throw new RefusalException($"the Steam Web API reports item {itemId} as unreadable");
+            throw new RefusalException(unreadable);
         }
 
-        return new WorkshopItemDetails(timeUpdated.GetInt64(), description.GetString() ?? string.Empty);
+        if (!item.TryGetProperty("time_updated", out var timeUpdated) || !timeUpdated.TryGetInt64(out var timeUpdatedSeconds)
+            || !item.TryGetProperty("description", out var description))
+        {
+            throw new RefusalException(unreadable);
+        }
+
+        return new WorkshopItemDetails(timeUpdatedSeconds, description.GetString() ?? string.Empty);
     }
 
     /// <summary>

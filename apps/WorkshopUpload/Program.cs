@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -23,6 +24,9 @@ internal static class Program
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan PollLimit = TimeSpan.FromMinutes(5);
 
+    /// <summary>The shorter bound after SteamCMD exits non-zero, which mostly means a failed login and no upload.</summary>
+    private static readonly TimeSpan FailedSteamCmdPollLimit = TimeSpan.FromMinutes(1);
+
     private static string? _tempDir;
 
     private static async Task<int> Main(string[] args)
@@ -34,13 +38,13 @@ internal static class Program
             await RunAsync(args).ConfigureAwait(false);
             return 0;
         }
-        catch (UnverifiedException e)
-        {
-            return Fail(e.Message, UnverifiedExitCode);
-        }
         catch (RefusalException e)
         {
-            return Fail(e.Message);
+            return Fail(e.Message, e.ExitCode);
+        }
+        catch (Win32Exception e)
+        {
+            return Fail(e);
         }
         catch (HttpRequestException e)
         {
@@ -136,8 +140,7 @@ internal static class Program
 
         _tempDir = Directory.CreateTempSubdirectory("workshop-upload-").FullName;
         var contentDir = Path.Combine(_tempDir, "content");
-        var stagedFiles = new List<string>();
-        Stage(publishDir, contentDir, string.Empty, stagedFiles);
+        Stage(publishDir, contentDir);
 
         var vdf = BuildVdf(options.ItemId, contentDir, description, changeNote);
         var vdfPath = Path.Combine(_tempDir, "workshopitem.vdf");
@@ -146,6 +149,10 @@ internal static class Program
         if (options.DryRun)
         {
             Console.WriteLine(vdf);
+            var stagedFiles = Directory.EnumerateFiles(contentDir, "*", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(contentDir, file).Replace(Path.DirectorySeparatorChar, '/'))
+                .Order(StringComparer.Ordinal)
+                .ToList();
             Console.WriteLine($"Staged files ({stagedFiles.Count}):");
             foreach (var file in stagedFiles)
             {
@@ -162,10 +169,7 @@ internal static class Program
         var before = await SteamWebApi.GetDetailsAsync(http, options.ItemId).ConfigureAwait(false);
 
         var steamCmdExitCode = RunSteamCmd(steamUser, vdfPath);
-        Console.WriteLine(
-            $"SteamCMD exited with code {steamCmdExitCode}. Confirming through the Steam Web API, every {PollInterval.TotalSeconds:0} s for up to {PollLimit.TotalMinutes:0} min.");
-
-        await ConfirmUploadAsync(http, options.ItemId, before.TimeUpdated, description).ConfigureAwait(false);
+        await ConfirmUploadAsync(http, options.ItemId, before.TimeUpdated, description, steamCmdExitCode).ConfigureAwait(false);
     }
 
     /// <summary>Refuses before any network call when the upload cannot run. Returns the Steam username.</summary>
@@ -219,11 +223,16 @@ internal static class Program
 
     /// <summary>
     /// Polls the Web API until the item's update time moves past <paramref name="timeUpdatedBefore"/>, then
-    /// compares its description. SteamCMD's exit code is undocumented, so this read-back decides the outcome.
+    /// compares its description. SteamCMD's exit code is undocumented, so this read-back decides the outcome; a
+    /// non-zero exit code only shortens the bound from <see cref="PollLimit"/> to <see cref="FailedSteamCmdPollLimit"/>.
     /// </summary>
-    private static async Task ConfirmUploadAsync(HttpClient http, string itemId, long timeUpdatedBefore, string description)
+    private static async Task ConfirmUploadAsync(HttpClient http, string itemId, long timeUpdatedBefore, string description, int steamCmdExitCode)
     {
-        var deadline = DateTime.UtcNow + PollLimit;
+        var limit = steamCmdExitCode == 0 ? PollLimit : FailedSteamCmdPollLimit;
+        Console.WriteLine(
+            $"SteamCMD exited with code {steamCmdExitCode}. Confirming through the Steam Web API, every {PollInterval.TotalSeconds:0} s for up to {limit.TotalMinutes:0} min.");
+
+        var deadline = DateTime.UtcNow + limit;
         while (true)
         {
             WorkshopItemDetails? after = null;
@@ -238,6 +247,18 @@ internal static class Program
             catch (TaskCanceledException)
             {
                 // A timed-out read counts as no confirmation yet.
+            }
+            catch (RefusalException)
+            {
+                // A read without the item's details counts as no confirmation yet.
+            }
+            catch (JsonException)
+            {
+                // A malformed read counts as no confirmation yet.
+            }
+            catch (InvalidOperationException)
+            {
+                // A read of an unexpected shape counts as no confirmation yet.
             }
 
             if (after is not null && after.TimeUpdated > timeUpdatedBefore)
@@ -256,8 +277,9 @@ internal static class Program
 
             if (DateTime.UtcNow + PollInterval > deadline)
             {
-                throw new UnverifiedException(
-                    $"upload result unverified: item {itemId}'s update time did not move within {PollLimit.TotalMinutes:0} min; check the item page");
+                throw new RefusalException(
+                    $"upload result unverified: SteamCMD exited with code {steamCmdExitCode} and item {itemId}'s update time did not move within {limit.TotalMinutes:0} min; check the item page",
+                    UnverifiedExitCode);
             }
 
             await Task.Delay(PollInterval).ConfigureAwait(false);
@@ -359,25 +381,24 @@ internal static class Program
     }
 
     /// <summary>Copies <paramref name="source"/> into <paramref name="target"/>, skipping every name that starts with a dot.</summary>
-    private static void Stage(string source, string target, string relative, List<string> stagedFiles)
+    private static void Stage(string source, string target)
     {
         Directory.CreateDirectory(target);
-        foreach (var file in Directory.GetFiles(source).Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(source))
         {
             var name = Path.GetFileName(file);
             if (!name.StartsWith('.'))
             {
                 File.Copy(file, Path.Combine(target, name));
-                stagedFiles.Add(relative + name);
             }
         }
 
-        foreach (var dir in Directory.GetDirectories(source).Order(StringComparer.Ordinal))
+        foreach (var dir in Directory.GetDirectories(source))
         {
             var name = Path.GetFileName(dir);
             if (!name.StartsWith('.'))
             {
-                Stage(dir, Path.Combine(target, name), relative + name + "/", stagedFiles);
+                Stage(dir, Path.Combine(target, name));
             }
         }
     }
@@ -450,7 +471,7 @@ internal static class Program
 
         private static string Value(string[] args, ref int i)
         {
-            if (i + 1 >= args.Length)
+            if (i + 1 >= args.Length || args[i + 1].Length == 0)
             {
                 throw new RefusalException($"{args[i]} needs a value; {Usage}");
             }

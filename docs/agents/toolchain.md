@@ -45,10 +45,12 @@ One folder per mod (`NaturalLighting`, `RemoveChirper`), package names `naturall
     build's version differs from `package.json` or its ICities major.minor differs from the installed game.
     The change note is the newest `CHANGELOG.md` section, and the description is `SteamWorkshop.md`. The
     item's title, preview image, and visibility stay as they are. After SteamCMD exits, the tool polls the
-    public Steam Web API every 15 s for up to 5 min. Its exit codes:
+    public Steam Web API every 15 s for up to 5 min, or up to 1 min when SteamCMD exited non-zero. Its exit
+    codes:
     - 0: the item's update time moved, and its description matches `SteamWorkshop.md`.
     - 1: a check refused the upload, or the live description differs from `SteamWorkshop.md`.
-    - 2: the update time did not move within 5 min, so the upload result is unverified.
+    - 2: the update time did not move within the bound, so the upload result is unverified. The message names
+      SteamCMD's exit code.
   - Workshop dry run — `mise run workshop:<package> -- --dry-run`: runs every check and prints the SteamCMD
     item file (change note and description) and the staged file list, without contacting Steam.
   - Workshop prerequisites: SteamCMD installed (`brew install --cask steamcmd`), `STEAM_USER` set to the

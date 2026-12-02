@@ -6,12 +6,13 @@ namespace WorkshopUpload;
 /// <summary>Builds the Workshop change note from the newest section of a semantic-release CHANGELOG.md.</summary>
 internal static partial class ChangeNote
 {
-    public const int MaxLength = 1000;
+    private const int MaxLength = 1000;
 
     /// <summary>
     /// Reads the first level-1 section of <paramref name="changelogPath"/>, refuses when its version differs from
     /// <paramref name="version"/> or its package name from <paramref name="package"/>, and returns the note: the
-    /// heading, each <c>###</c> sub-heading, and each entry's text without links or commit and issue references.
+    /// heading, each <c>###</c> sub-heading, and each entry's text, its wrapped lines joined, without links or commit
+    /// and issue references.
     /// </summary>
     public static string Build(string changelogPath, string package, string version)
     {
@@ -44,16 +45,27 @@ internal static partial class ChangeNote
         var note = new StringBuilder();
         note.Append(name).Append("-v").Append(headingVersion).Append(" (").Append(heading.Groups["date"].Value).Append(')');
 
+        var inEntry = false;
         for (var i = start + 1; i < lines.Length && !lines[i].StartsWith("# ", StringComparison.Ordinal); i++)
         {
             var line = lines[i].Trim();
-            if (line.StartsWith("### ", StringComparison.Ordinal))
+            if (line.StartsWith('#'))
             {
-                note.Append("\n\n").Append(line[4..].Trim());
+                inEntry = false;
+                if (line.StartsWith("### ", StringComparison.Ordinal))
+                {
+                    note.Append("\n\n").Append(line[4..].Trim());
+                }
             }
             else if (line.StartsWith("* ", StringComparison.Ordinal) || line.StartsWith("- ", StringComparison.Ordinal))
             {
+                inEntry = true;
                 note.Append("\n- ").Append(CleanEntry(line[2..]));
+            }
+            else if (inEntry && CleanEntry(line) is { Length: > 0 } continuation)
+            {
+                // A wrapped entry continues on the following lines.
+                note.Append(' ').Append(continuation);
             }
         }
 
