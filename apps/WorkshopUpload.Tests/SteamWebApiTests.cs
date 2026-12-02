@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using AwesomeAssertions;
 using NSubstitute;
 
@@ -65,6 +66,14 @@ public sealed class SteamWebApiTests
         Respond(HttpStatusCode.InternalServerError, "{}");
 
         await FluentActions.Awaiting(() => SteamWebApi.GetDetailsAsync(_http, ItemId)).Should().ThrowAsync<HttpRequestException>();
+    }
+
+    [TestMethod]
+    public async Task NonJsonBodyThrowsJsonException()
+    {
+        Respond(HttpStatusCode.OK, "<html><body>Steam is down for maintenance</body></html>");
+
+        await FluentActions.Awaiting(() => SteamWebApi.GetDetailsAsync(_http, ItemId)).Should().ThrowAsync<JsonException>();
     }
 
     [TestMethod]
