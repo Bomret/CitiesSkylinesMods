@@ -46,7 +46,7 @@ public sealed class SteamWebApiTests
 
         var details = await SteamWebApi.GetDetailsAsync(_http, ItemId);
 
-        details.Should().Be(new WorkshopItemDetails(1764633600, "Natural Lighting"));
+        details.Should().Be(new WorkshopItemDetails(1_764_633_600, "Natural Lighting"));
     }
 
     [TestMethod]
