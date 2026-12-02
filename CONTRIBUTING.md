@@ -159,6 +159,8 @@ Run these in the root folder of the repository:
   - Compiles one mod in Release mode into a `publish` folder inside the mod's folder. The build then copies it to the game's local mods directory. The packages are `naturallighting` and `removechirper`.
 - `mise run release:<package>`
   - Cuts a release of one mod. Maintainers run it, because it pushes to `origin`. See the toolchain notes in `docs/agents/toolchain.md`.
+- `mise run workshop:<package>`
+  - Uploads the release build of one mod to its Steam Workshop item through SteamCMD. Maintainers run it after `release:<package>`, on macOS. Add `-- --dry-run` to run the checks and show the upload without contacting Steam. The prerequisites are in `docs/agents/toolchain.md`.
 
 ### Improving The Documentation
 

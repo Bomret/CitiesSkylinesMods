@@ -40,13 +40,15 @@ One folder per mod (`NaturalLighting`, `RemoveChirper`), package names `naturall
     the repository. Players receive the mod only after `mise run workshop:<package>` uploads it.
   - Workshop — `mise run workshop:<package>`: runs `apps/WorkshopUpload`, which uploads the build that
     `release:<package>` left in `./publish` to the mod's own Steam Workshop item through SteamCMD. It never
-    rebuilds the mod. It runs on macOS only and stops with a one-line reason when the build is missing, lacks
-    `PreviewImage.png`, carries a version other than `package.json`'s, is a prerelease, or targets another
-    ICities major.minor than the installed game. The change note is the newest `CHANGELOG.md` section, and the
-    description is `SteamWorkshop.md`; the item's title, preview image, and visibility stay as they are.
-    After SteamCMD exits, it polls the public Steam Web API every 15 s for up to 5 min: exit 0 means the
-    item's update time moved and its description matches `SteamWorkshop.md`, exit 1 a refusal or a
-    description mismatch, and exit 2 an upload result it could not confirm.
+    rebuilds the mod, so run it after `release:<package>`. It runs on macOS only. It stops with a one-line
+    reason when the build is missing, lacks `PreviewImage.png`, or is a prerelease. It also stops when the
+    build's version differs from `package.json` or its ICities major.minor differs from the installed game.
+    The change note is the newest `CHANGELOG.md` section, and the description is `SteamWorkshop.md`. The
+    item's title, preview image, and visibility stay as they are. After SteamCMD exits, the tool polls the
+    public Steam Web API every 15 s for up to 5 min. Its exit codes:
+    - 0: the item's update time moved, and its description matches `SteamWorkshop.md`.
+    - 1: a check refused the upload, or the live description differs from `SteamWorkshop.md`.
+    - 2: the update time did not move within 5 min, so the upload result is unverified.
   - Workshop dry run — `mise run workshop:<package> -- --dry-run`: runs every check and prints the SteamCMD
     item file (change note and description) and the staged file list, without contacting Steam.
   - Workshop prerequisites: SteamCMD installed (`brew install --cask steamcmd`), `STEAM_USER` set to the

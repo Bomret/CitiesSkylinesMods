@@ -13,13 +13,15 @@ implements the game's `IUserMod` interface, which is the entry point the game lo
 - `libs/Common`: the shared library. It holds the `Feature<TSettings>` base class, which defines the
   lifecycle of one effect. It also holds the settings store, the service provider, the translations, and
   the providers for shaders, color lookup tables (LUTs), and mods.
+- `apps/WorkshopUpload`: the .NET 10 console tool that the `workshop:<package>` mise tasks run. It checks a
+  mod's release build and uploads it to the mod's Steam Workshop item through SteamCMD.
 - `unity/NaturalLighting`: the Unity 5.6.7f1 project that compiles the shaders into the bundles.
 - `docs/agents/`: the superdev configuration files that the sections below index.
 - `docs/invariants.md`: the register of rules the mods must never break.
 
 ## Where to read
 
-- Build, publish, and release commands: `docs/agents/toolchain.md`.
+- Build, publish, release, and Workshop upload commands: `docs/agents/toolchain.md`.
 - Contribution rules and the commit message format: `CONTRIBUTING.md`.
 - What each mod does for players: `mods/*/README.md` and `mods/*/SteamWorkshop.md`.
 - The published reader documentation: the GitHub wiki, whose outline is in `docs/agents/knowledge-base.md`.
@@ -43,7 +45,7 @@ GitHub wiki for players and developers, in English, sent only by `/superdev:publ
 
 ### Toolchain
 mise (`mise.toml`) for the Node.js and .NET SDK versions and the tasks, .NET
-(`dotnet build CitiesSkylinesMods.slnx`), per-mod `publish:<mod>` and `release:<mod>` mise tasks, npm for
+(`dotnet build CitiesSkylinesMods.slnx`), per-mod `publish:<mod>`, `release:<mod>`, and `workshop:<mod>` mise tasks, npm for
 the release and commit-hook dev dependencies, Unity 5.6.7f1 for the shader bundle. See `docs/agents/toolchain.md`.
 
 ### Verification
