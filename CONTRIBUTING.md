@@ -155,6 +155,10 @@ Run these in the root folder of the repository:
 
 - `dotnet build CitiesSkylinesMods.slnx`
   - Compiles all projects. The build needs Cities: Skylines installed through Steam, because the mods reference the game's assemblies.
+- `dotnet test --solution CitiesSkylinesMods.slnx`
+  - Compiles all projects and runs the tests of the Workshop upload tool. Like the build, it needs Cities: Skylines installed.
+- `dotnet test --project apps/WorkshopUpload.Tests`
+  - Runs the tests of the Workshop upload tool alone. It needs no game installation. The mods have no tests, so you check a change to a mod by hand in the game.
 - `mise run publish:<package>`
   - Compiles one mod in Release mode into a `publish` folder inside the mod's folder. The build then copies it to the game's local mods directory. The packages are `naturallighting` and `removechirper`.
 - `mise run release:<package>`
